@@ -17,3 +17,6 @@ Synthetic defaults; no field calibration, reservoir pressure model, permanent fo
 
 ## Repository
 `engine.py` contains dependency-free calculations; `app.py` is the Streamlit interface; `tests/` contains unit tests. Choose a license before public distribution if you intend to allow reuse.
+
+## v0.2 — Historical data mode
+Choose Volve Excel upload and upload the original workbook (Daily Production Data sheet). Select a producing well, historical reference date and lookback window. Reported daily oil volume in Sm³ is converted to bbl using 6.28981. The mean includes reported zeros and excludes missing values. It is not an operating-hour-normalized rate. All intervention outcomes and economic inputs are assumptions; no historical intervention validation is claimed. The dataset is not redistributed in this repository.

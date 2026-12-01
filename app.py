@@ -3,9 +3,35 @@ import pandas as pd
 from engine import Well, compare
 st.set_page_config(page_title='PetroTwin',layout='wide')
 st.title('PetroTwin | Intervention timing lab')
-st.caption('v0.1 • Educational scenario model • Synthetic default inputs')
+st.caption('v0.2 • Historical production + educational intervention scenarios')
+source=st.sidebar.radio('Production input source',['Manual scenario','Volve Excel upload'])
+q_default=1200.0
+well_key='manual'
+if source=='Volve Excel upload':
+    upload=st.file_uploader('Upload Volve production data.xlsx',type=['xlsx'])
+    if upload is None:
+        st.info('Upload the original Volve workbook to explore historical wells.')
+        st.stop()
+    from history import load_history, summarize
+    try:
+        history=load_history(upload)
+        well=st.selectbox('Historical producing well',sorted(history.well.unique()))
+        h=history[history.well==well].copy()
+        end=st.date_input('Historical reference date',value=h.date.max().date(),min_value=h.date.min().date(),max_value=h.date.max().date(),key=well)
+        window=st.selectbox('Rate estimation window (calendar days)',[30,90,180],index=1)
+        summary=summarize(h,pd.Timestamp(end),window)
+    except Exception as exc:
+        st.error(str(exc)); st.stop()
+    q_default=float(summary['rate']); well_key=f'{well}-{end}-{window}'
+    st.subheader('Historical production')
+    st.metric('Mean reported daily oil (bbl/day)',f'{q_default:,.0f}')
+    st.caption(f"{summary['count']} reported days of {window}; zeros included, missing values excluded. Historical reference, not a current operating rate.")
+    st.line_chart(h.set_index('date')[['oil_bbl','water_bbl']])
+    st.caption('Daily reported oil and water volumes in barrels; converted from standard cubic metres using 6.28981 bbl/Sm³.')
+    st.warning('Only the baseline rate comes from historical data. Restored rate, decline, costs and intervention success remain scenario assumptions.')
+
 with st.sidebar:
-    q=st.number_input('Current oil rate (bbl/day)',0.0,value=1200.0)
+    q=st.number_input('Current oil rate (bbl/day)',0.0,value=q_default,key='q-'+well_key,step=10.0)
     r=st.number_input('Restored oil rate (bbl/day)',0.0,value=2100.0)
     d=st.slider('Annual nominal decline (%)',0,100,20)
     p=st.slider('Success probability (%)',0,100,85)
