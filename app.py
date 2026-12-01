@@ -3,10 +3,12 @@ import pandas as pd
 from engine import Well, compare
 st.set_page_config(page_title='PetroTwin',layout='wide')
 st.title('PetroTwin | Intervention timing lab')
-st.caption('v0.2 • Historical production + educational intervention scenarios')
+st.caption('v0.3 • Historical production + educational intervention scenarios')
 source=st.sidebar.radio('Production input source',['Manual scenario','Volve Excel upload'])
 q_default=1200.0
 well_key='manual'
+restored_default=2100.0
+decline_default=20
 if source=='Volve Excel upload':
     upload=st.file_uploader('Upload Volve production data.xlsx',type=['xlsx'])
     if upload is None:
@@ -28,12 +30,37 @@ if source=='Volve Excel upload':
     st.caption(f"{summary['count']} reported days of {window}; zeros included, missing values excluded. Historical reference, not a current operating rate.")
     st.line_chart(h.set_index('date')[['oil_bbl','water_bbl']])
     st.caption('Daily reported oil and water volumes in barrels; converted from standard cubic metres using 6.28981 bbl/Sm³.')
-    st.warning('Only the baseline rate comes from historical data. Restored rate, decline, costs and intervention success remain scenario assumptions.')
+    from diagnostics import analyze
+    diag=analyze(h,end,window)
+    st.subheader('Historical well diagnostics')
+    cols=st.columns(3)
+    cols[0].metric('Volume-weighted water cut', 'N/A' if diag['water_cut'] is None else f"{diag['water_cut']:.1f}%")
+    cols[1].metric('Reported zero-oil days',diag['zero_days'])
+    cols[2].metric('Zero-oil episodes',len(diag['events']))
+    st.line_chart(diag['frame'].set_index('date')[['water_cut_pct']])
+    st.caption('Water cut uses paired oil/water records; zero-liquid days have undefined water cut. Zero-oil episodes are not confirmed shutdowns; missing dates split episodes.')
+    if diag['events']:
+        st.dataframe(pd.DataFrame(diag['events'],columns=['Start','End','Reported days']),hide_index=True)
+    if diag['decline'] is not None:
+        st.write(f"Exponential fit: annual nominal decline {diag['decline']:.1f}%; log-rate R² {diag['r2']:.3f}; {diag['positive_days']} positive-oil days.")
+        st.caption('Fit excludes zero-oil days and is not corrected for operating hours or changes in operating conditions.')
+        if 0<=diag['decline']<=100 and diag['r2']>=0.5:
+            if st.checkbox('Use fitted decline in scenario',key='fit-'+well_key):
+                decline_default=round(diag['decline'])
+        else:
+            st.info('Fit is weak, increasing, or outside the supported range; use a manual decline assumption.')
+    else:
+        st.info('Insufficient history for decline fitting.')
+    if diag['recovery'] is not None:
+        st.write(f"Historical positive-day 75th percentile: {diag['recovery']:,.0f} bbl/day")
+        if st.checkbox('Use historical benchmark as restored-rate assumption',key='rec-'+well_key):
+            restored_default=diag['recovery']
+    st.warning('Historical benchmarks are not predictions of intervention success. Costs, success probability and recovery remain scenario assumptions.')
 
 with st.sidebar:
     q=st.number_input('Current oil rate (bbl/day)',0.0,value=q_default,key='q-'+well_key,step=10.0)
-    r=st.number_input('Restored oil rate (bbl/day)',0.0,value=2100.0)
-    d=st.slider('Annual nominal decline (%)',0,100,20)
+    r=st.number_input('Restored oil rate (bbl/day)',0.0,value=restored_default,key=f"restored-{well_key}-{restored_default}")
+    d=st.slider('Annual nominal decline (%)',0,100,decline_default,key=f'decline-{well_key}-{decline_default}')
     p=st.slider('Success probability (%)',0,100,85)
     n=st.number_input('Netback (USD/bbl)',0.0,value=50.0)
     c=st.number_input('Intervention cost (USD)',0.0,value=250000.0)

@@ -1,4 +1,4 @@
-# PetroTwin — Intervention Timing Lab (v0.1)
+# PetroTwin — Intervention Timing Lab (v0.3)
 An educational petroleum engineering decision-support prototype comparing immediate, delayed and no-intervention scenarios over a common horizon.
 
 ## Run locally
@@ -20,3 +20,6 @@ Synthetic defaults; no field calibration, reservoir pressure model, permanent fo
 
 ## v0.2 — Historical data mode
 Choose Volve Excel upload and upload the original workbook (Daily Production Data sheet). Select a producing well, historical reference date and lookback window. Reported daily oil volume in Sm³ is converted to bbl using 6.28981. The mean includes reported zeros and excludes missing values. It is not an operating-hour-normalized rate. All intervention outcomes and economic inputs are assumptions; no historical intervention validation is claimed. The dataset is not redistributed in this repository.
+
+## v0.3 — Historical diagnostics
+Volume-weighted water cut uses paired observations; zero-oil episodes count consecutive reported zero days, not verified shutdowns. Exponential decline fits log positive daily oil volumes against calendar time (minimum 14 observations spanning 30 days); optional scenario transfer requires R² >= 0.5 and decline between 0 and 100% annually. Positive-day 75th percentile is an optional historical restored-rate benchmark, not a causal recovery prediction. Diagnostics use only records through the selected reference date.
